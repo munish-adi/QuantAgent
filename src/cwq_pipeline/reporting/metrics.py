@@ -40,9 +40,16 @@ def calculate_portfolio_metrics(
     df = daily_df.sort_values(by="date").copy()
     dates = pd.to_datetime(df["date"])
 
-    # Calculate daily returns
+    # Calculate daily returns from compounded equity curve
     equity_series = df[equity_col].values
-    daily_returns = df[pnl_col].values / initial_capital
+    daily_returns = np.zeros(max(len(equity_series) - 1, 0))
+    for i in range(len(daily_returns)):
+        prev_eq = equity_series[i]
+        curr_eq = equity_series[i + 1]
+        if prev_eq > 0.0:
+            daily_returns[i] = (curr_eq / prev_eq) - 1.0
+        else:
+            daily_returns[i] = 0.0
 
     total_days = len(df)
     if total_days <= 1:
@@ -145,7 +152,20 @@ def calculate_rolling_sharpe(
         return pd.Series(dtype=float)
 
     df = daily_df.sort_values(by="date").copy()
-    daily_returns = df[pnl_col] / initial_capital
+    equity_col = f"{prefix}_equity"
+    equity_series = df[equity_col].values
+
+    # Calculate daily returns from compounded equity curve
+    daily_returns_vals = np.zeros(len(equity_series))
+    for i in range(1, len(equity_series)):
+        prev_eq = equity_series[i - 1]
+        curr_eq = equity_series[i]
+        if prev_eq > 0.0:
+            daily_returns_vals[i] = (curr_eq / prev_eq) - 1.0
+        else:
+            daily_returns_vals[i] = 0.0
+
+    daily_returns = pd.Series(daily_returns_vals, index=df.index)
 
     rolling_mean = daily_returns.rolling(window=window_days, min_periods=5).mean()
     rolling_std = daily_returns.rolling(window=window_days, min_periods=5).std()

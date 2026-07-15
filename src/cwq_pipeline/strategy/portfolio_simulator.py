@@ -11,6 +11,86 @@ import pandas as pd
 logger = logging.getLogger("portfolio_simulator")
 
 
+def _simulate_equity_for_strategy(
+    trades_df: pd.DataFrame,
+    symbols: List[str],
+    capital_per_symbol: float,
+    all_dates: List[object],
+    date_to_fold: dict,
+) -> tuple:
+    """Simulates the compounded equity curve for a single strategy.
+
+    Returns a tuple of (pnl_series, equity_series) indexed by all_dates.
+    """
+    total_capital = capital_per_symbol * len(symbols)
+
+    if trades_df.empty:
+        # Return static equity curves if no trades occurred
+        pnl_s = pd.Series(0.0, index=all_dates)
+        eq_s = pd.Series(total_capital, index=all_dates)
+        return pnl_s, eq_s
+
+    # Pre-aggregate PnL by (date, symbol)
+    pnl_grouped = trades_df.groupby(["date", "symbol"])["pnl"].sum().reset_index()
+    pnl_map = pnl_grouped.set_index(["date", "symbol"])["pnl"].to_dict()
+
+    symbol_equity = {}
+    symbol_exhausted = {}
+    current_fold = None
+
+    portfolio_equity = total_capital
+    equity_curve = []
+    pnl_curve = []
+
+    for dt in all_dates:
+        fold_idx = date_to_fold[dt]
+
+        # Reset/rebalance at the start of a fold
+        if fold_idx != current_fold:
+            current_fold = fold_idx
+            # We start each fold with capital_per_symbol per symbol
+            for sym in symbols:
+                symbol_equity[sym] = capital_per_symbol
+                symbol_exhausted[sym] = False
+            prev_fold_portfolio_equity = total_capital
+
+        current_fold_portfolio_equity = 0.0
+        for sym in symbols:
+            if symbol_exhausted[sym]:
+                symbol_equity[sym] = 0.0
+                continue
+
+            sym_pnl = pnl_map.get((dt, sym), 0.0)
+            new_eq = symbol_equity[sym] + sym_pnl
+            if new_eq <= 0.0:
+                symbol_equity[sym] = 0.0
+                symbol_exhausted[sym] = True
+            else:
+                symbol_equity[sym] = new_eq
+
+        current_fold_portfolio_equity = sum(symbol_equity.values())
+
+        # Compute portfolio return for this day
+        if prev_fold_portfolio_equity > 0.0:
+            daily_ret = (current_fold_portfolio_equity / prev_fold_portfolio_equity) - 1.0
+        else:
+            daily_ret = 0.0
+
+        prev_fold_portfolio_equity = current_fold_portfolio_equity
+
+        # Compound the main portfolio equity
+        prev_portfolio_equity = portfolio_equity
+        portfolio_equity = portfolio_equity * (1.0 + daily_ret)
+
+        if portfolio_equity < 0.0:
+            portfolio_equity = 0.0
+
+        equity_curve.append(portfolio_equity)
+        pnl_curve.append(portfolio_equity - prev_portfolio_equity)
+
+    return pd.Series(pnl_curve, index=all_dates), pd.Series(equity_curve, index=all_dates)
+
+
 def simulate_portfolio_returns(
     predictions_df: pd.DataFrame,
     baseline_sim_id: str = "sim_ma10_sl1.0_sz1",
@@ -75,34 +155,42 @@ def simulate_portfolio_returns(
     baseline_trades_mask = df_with_recs["simulation_id"] == baseline_sim_id
     baseline_trades = df_with_recs[baseline_trades_mask].copy()
 
-    # 3. Aggregate P&L by date (chronologically)
+    # 3. Dynamic compounded simulation
+    # Ensure date columns
+    df["date"] = df["timestamp"].dt.date
     model_trades["date"] = model_trades["timestamp"].dt.date
     baseline_trades["date"] = baseline_trades["timestamp"].dt.date
 
-    model_daily = (
-        model_trades.groupby("date")["pnl"].sum().reset_index(name="model_pnl")
-    )
-    baseline_daily = (
-        baseline_trades.groupby("date")["pnl"].sum().reset_index(name="baseline_pnl")
-    )
-
-    # Outer join to align dates
-    daily_aligned = pd.merge(
-        model_daily, baseline_daily, on="date", how="outer"
-    ).fillna(0.0)
-    daily_aligned = daily_aligned.sort_values(by="date").reset_index(drop=True)
-
-    # Calculate capital details
-    unique_symbols = df["symbol"].unique()
+    # All dates in the entire backtest, sorted
+    all_dates = sorted(df["date"].unique())
+    unique_symbols = sorted(df["symbol"].unique())
     num_symbols = len(unique_symbols)
     total_capital = capital_per_symbol * num_symbols
 
-    # Calculate cumulative returns and equity curves
+    # Map date -> fold_idx
+    # Group by date and take the first fold_idx
+    date_to_fold = df.groupby("date")["fold_idx"].first().to_dict()
+
+    # Run compounded simulations
+    model_pnl_series, model_equity_series = _simulate_equity_for_strategy(
+        model_trades, unique_symbols, capital_per_symbol, all_dates, date_to_fold
+    )
+
+    baseline_pnl_series, baseline_equity_series = _simulate_equity_for_strategy(
+        baseline_trades, unique_symbols, capital_per_symbol, all_dates, date_to_fold
+    )
+
+    # Build aligned daily dataframe
+    daily_aligned = pd.DataFrame(index=all_dates)
+    daily_aligned["date"] = all_dates
+    daily_aligned["model_pnl"] = model_pnl_series.values
+    daily_aligned["model_equity"] = model_equity_series.values
+    daily_aligned["baseline_pnl"] = baseline_pnl_series.values
+    daily_aligned["baseline_equity"] = baseline_equity_series.values
+
+    # Calculate cumulative returns and returns
     daily_aligned["model_cum_pnl"] = daily_aligned["model_pnl"].cumsum()
     daily_aligned["baseline_cum_pnl"] = daily_aligned["baseline_pnl"].cumsum()
-
-    daily_aligned["model_equity"] = total_capital + daily_aligned["model_cum_pnl"]
-    daily_aligned["baseline_equity"] = total_capital + daily_aligned["baseline_cum_pnl"]
 
     daily_aligned["model_return"] = daily_aligned["model_equity"] / total_capital - 1.0
     daily_aligned["baseline_return"] = (

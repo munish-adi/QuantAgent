@@ -147,24 +147,3 @@ For full breakdown, see [evaluation_report.md](reports/evaluation_report.md).
 
 ---
 
-## 6. How to Upload to GitHub
-
-To publish this project to your GitHub account, run these commands in your terminal:
-
-```bash
-# 1. Initialize local git (if not already done)
-git init
-
-# 2. Add remote origin (replace with your GitHub repository URL)
-git remote add origin https://github.com/your-username/QuantAgesnt.git
-
-# 3. Rename branch to main (standard)
-git branch -m main
-
-# 4. Stage and commit files
-git add .
-git commit -m "Initialize CrowdWisdom Quant Pipeline"
-
-# 5. Push code to remote origin
-git push -u origin main
-```
