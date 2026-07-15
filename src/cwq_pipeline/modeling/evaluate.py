@@ -76,6 +76,26 @@ def evaluate_test_fold(
     else:
         auc = 0.5
 
+    # Reconstruct model recommendations within the test fold to count chosen trades
+    cell_grps = test_df_preds.groupby(["hour_of_day", "weekday", "symbol", "simulation_id"])
+    mean_preds = cell_grps["pred_pnl"].mean().reset_index()
+    if not mean_preds.empty:
+        best_idx = mean_preds.groupby(["hour_of_day", "weekday", "symbol"])["pred_pnl"].idxmax()
+        best_recs = mean_preds.loc[best_idx][["hour_of_day", "weekday", "symbol", "simulation_id"]]
+        best_recs.rename(columns={"simulation_id": "rec_sim_id"}, inplace=True)
+
+        test_merged = pd.merge(test_df_preds, best_recs, on=["hour_of_day", "weekday", "symbol"], how="left")
+        model_trades = test_merged[test_merged["simulation_id"] == test_merged["rec_sim_id"]]
+
+        num_days = len(pd.to_datetime(test_df["timestamp"]).dt.date.unique())
+        num_symbols = len(test_df["symbol"].unique())
+        if num_days > 0 and num_symbols > 0:
+            trades_per_symbol_per_day = len(model_trades) / (num_symbols * num_days)
+        else:
+            trades_per_symbol_per_day = 0.0
+    else:
+        trades_per_symbol_per_day = 0.0
+
     fold_metrics = {
         "fold_idx": fold_idx,
         "rmse": rmse,
@@ -83,6 +103,7 @@ def evaluate_test_fold(
         "r2": r2,
         "auc": auc,
         "test_trades": len(test_df),
+        "trades_per_symbol_per_day": trades_per_symbol_per_day,
     }
 
     # Aggregate predicted vs. actual P&L per hour slot

@@ -20,6 +20,7 @@ def generate_synthetic_trades(
     commission_bps: float = 3.0,
     slippage_bps: float = 5.0,
     jitter_ms_range: List[int] = [0, 800],
+    min_holding_period_minutes: float = 15.0,
 ) -> pd.DataFrame:
     """Generate synthetic trading logs for testing and local runs.
 
@@ -35,6 +36,7 @@ def generate_synthetic_trades(
         commission_bps: Commission in basis points.
         slippage_bps: Slippage in basis points.
         jitter_ms_range: Jitter range [min_ms, max_ms] for execution latencies.
+        min_holding_period_minutes: Min holding buffer to suppress noise/overtrading.
 
     Returns:
         DataFrame of generated trades.
@@ -56,6 +58,11 @@ def generate_synthetic_trades(
         "sim_ma20_sl0.5_sz2",
     ]
 
+    # Add default baselines if missing
+    for base_id in ["sim_ma10_sl1.0_sz1"]:
+        if base_id not in permutations:
+            permutations.append(base_id)
+
     trades = []
     current_date = start_date.date()
     end_date_only = end_date.date()
@@ -76,6 +83,7 @@ def generate_synthetic_trades(
 
                 for sim_id in permutations:
                     num_trades = np.random.randint(1, 4)  # 1 to 3 trades
+                    candidates = []
                     for _ in range(num_trades):
                         # Random hour between 09:15 and 15:29 IST
                         trade_hour = np.random.randint(9, 16)
@@ -148,18 +156,39 @@ def generate_synthetic_trades(
                         # P&L = gross_pnl - transaction_costs
                         pnl = float(np.round(gross_pnl - txn_costs, 2))
 
+                        candidates.append(
+                            (
+                                utc_dt,
+                                direction,
+                                quantity,
+                                price,
+                                pnl,
+                            )
+                        )
+
+                    # Sort candidates by time and apply holding period suppression
+                    candidates.sort(key=lambda x: x[0])
+                    last_exit_time = None
+                    for cand in candidates:
+                        cand_time = cand[0]
+                        if last_exit_time is not None:
+                            diff_mins = (cand_time - last_exit_time).total_seconds() / 60.0
+                            if diff_mins < min_holding_period_minutes:
+                                continue
+
                         trades.append(
                             {
-                                "timestamp": utc_dt.replace(tzinfo=None),
+                                "timestamp": cand[0].replace(tzinfo=None),
                                 "account_id": acct,
                                 "symbol": sym,
-                                "direction": direction,
-                                "quantity": quantity,
-                                "price": price,
-                                "pnl": pnl,
+                                "direction": cand[1],
+                                "quantity": cand[2],
+                                "price": cand[3],
+                                "pnl": cand[4],
                                 "simulation_id": sim_id,
                             }
                         )
+                        last_exit_time = cand_time
 
         current_date += timedelta(days=1)
 
@@ -179,6 +208,7 @@ def load_trade_logs(
     commission_bps: float = 3.0,
     slippage_bps: float = 5.0,
     jitter_ms_range: List[int] = [0, 800],
+    min_holding_period_minutes: float = 15.0,
 ) -> pd.DataFrame:
     """Load trade logs from a file or generate synthetic logs based on settings.
 
@@ -193,6 +223,7 @@ def load_trade_logs(
         commission_bps: Commission in bps.
         slippage_bps: Slippage in bps.
         jitter_ms_range: Latency jitter in ms.
+        min_holding_period_minutes: Min holding buffer.
 
     Returns:
         DataFrame containing trade logs.
@@ -219,6 +250,7 @@ def load_trade_logs(
             commission_bps=commission_bps,
             slippage_bps=slippage_bps,
             jitter_ms_range=jitter_ms_range,
+            min_holding_period_minutes=min_holding_period_minutes,
         )
 
     # Otherwise, read the file

@@ -28,5 +28,6 @@ walk_forward:
   min_folds: 10                    # leakage test asserts fold count >= this
 
 blackout_window_minutes: 15
+min_holding_period_minutes: 15     # minimum holding buffer to suppress noise/overtrading
 data_source: live                  # override to "sample" for CI / offline E2E
 db_url: "sqlite:///pipeline_db.sqlite"

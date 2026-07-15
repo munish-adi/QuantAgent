@@ -11,7 +11,7 @@ import pandas as pd
 logger = logging.getLogger("portfolio_simulator")
 
 
-def _simulate_equity_for_strategy(
+def simulate_equity_for_strategy(
     trades_df: pd.DataFrame,
     symbols: List[str],
     capital_per_symbol: float,
@@ -172,11 +172,11 @@ def simulate_portfolio_returns(
     date_to_fold = df.groupby("date")["fold_idx"].first().to_dict()
 
     # Run compounded simulations
-    model_pnl_series, model_equity_series = _simulate_equity_for_strategy(
+    model_pnl_series, model_equity_series = simulate_equity_for_strategy(
         model_trades, unique_symbols, capital_per_symbol, all_dates, date_to_fold
     )
 
-    baseline_pnl_series, baseline_equity_series = _simulate_equity_for_strategy(
+    baseline_pnl_series, baseline_equity_series = simulate_equity_for_strategy(
         baseline_trades, unique_symbols, capital_per_symbol, all_dates, date_to_fold
     )
 

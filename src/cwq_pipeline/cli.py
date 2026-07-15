@@ -88,6 +88,7 @@ def run_ingest(config: dict) -> None:
         commission_bps=config["commission_bps"],
         slippage_bps=config["slippage_bps"],
         jitter_ms_range=config["fill_latency_jitter_ms"],
+        min_holding_period_minutes=config.get("min_holding_period_minutes", 15.0),
     )
     db.save_dataframe(trades_df, "trades")
     logger.info("INGESTION phase complete.")
