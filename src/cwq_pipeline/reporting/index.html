@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CrowdWisdom Quant Dashboard</title>
+    <style>
+        /* CSS variables for consistent premium design tokens */
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent-green: #10b981;
+            --accent-orange: #f59e0b;
+            --accent-blue: #3b82f6;
+            --accent-red: #ef4444;
+            --font-stack: 'Outfit', 'Inter', -apple-system, sans-serif;
+        }
+
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap');
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(16, 185, 129, 0.15) 0px, transparent 50%);
+            color: var(--text-primary);
+            font-family: var(--font-stack);
+            min-height: 100vh;
+            padding: 2rem;
+            line-height: 1.5;
+        }
+
+        /* Container & Grid layout */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1.5rem 2rem;
+            backdrop-filter: blur(12px);
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #3b82f6, #10b981);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Controls / Trigger buttons */
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            padding: 0.4rem 0.8rem;
+            border-radius: 9999px;
+            background: rgba(148, 163, 184, 0.1);
+            color: var(--text-secondary);
+        }
+
+        .status-badge.running {
+            background: rgba(59, 130, 246, 0.15);
+            color: var(--accent-blue);
+            animation: pulse 2s infinite;
+        }
+
+        .status-badge.completed {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--accent-green);
+        }
+
+        .status-badge.failed {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--accent-red);
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            color: white;
+            border: none;
+            padding: 0.6rem 1.5rem;
+            font-size: 0.95rem;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(59, 130, 246, 0.4);
+        }
+
+        .btn:disabled {
+            background: #475569;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* Metrics summary dashboard grid */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .metric-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1.5rem;
+            backdrop-filter: blur(12px);
+            transition: transform 0.3s ease;
+        }
+
+        .metric-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(59, 130, 246, 0.2);
+        }
+
+        .metric-label {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 0.5rem;
+        }
+
+        .metric-values {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 0.5rem;
+        }
+
+        .metric-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+        }
+
+        .metric-value.model {
+            color: var(--accent-green);
+        }
+
+        .metric-value.baseline {
+            color: var(--accent-orange);
+            font-size: 1.2rem;
+        }
+
+        .metric-diff {
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .metric-diff.positive {
+            color: var(--accent-green);
+        }
+
+        .metric-diff.negative {
+            color: var(--accent-red);
+        }
+
+        /* Main Workspace Section */
+        .main-layout {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 2rem;
+        }
+
+        /* Log console styling */
+        .log-section {
+            background: #020617;
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1.5rem;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.85rem;
+            color: #38bdf8;
+            max-height: 250px;
+            overflow-y: auto;
+            margin-bottom: 2rem;
+        }
+
+        .log-header {
+            color: var(--text-secondary);
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            font-size: 0.8rem;
+        }
+
+        /* Tab layout styling */
+        .tab-section {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 2rem;
+            backdrop-filter: blur(12px);
+        }
+
+        .tabs {
+            display: flex;
+            gap: 1rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: all 0.2s ease;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .tab-btn.active {
+            color: white;
+            background: #3b82f6;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* Image views & Heatmap filtering selectors */
+        .visual-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.5rem;
+            width: 100%;
+        }
+
+        .visual-image {
+            max-width: 100%;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+            border: 1px solid var(--border-color);
+        }
+
+        .selector-bar {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            background: rgba(15, 23, 42, 0.6);
+            padding: 0.6rem 1.2rem;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        select {
+            background: #1e293b;
+            color: white;
+            border: 1px solid var(--border-color);
+            padding: 0.4rem 1rem;
+            font-size: 0.95rem;
+            border-radius: 6px;
+            cursor: pointer;
+            outline: none;
+        }
+
+        /* Fold breakdown table */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+            font-size: 0.95rem;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 0.8rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        th {
+            background-color: rgba(15, 23, 42, 0.4);
+            color: var(--text-secondary);
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.8rem;
+        }
+
+        tr:hover td {
+            background-color: rgba(255, 255, 255, 0.02);
+        }
+
+        /* Report tab raw parser styling */
+        .report-view {
+            background: rgba(15, 23, 42, 0.5);
+            padding: 1.5rem;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            max-height: 600px;
+            overflow-y: auto;
+            line-height: 1.6;
+        }
+
+        .report-view h1, .report-view h2, .report-view h3 {
+            margin-top: 1.5rem;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .report-view p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        /* Animations */
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.7; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        
+        <!-- Header -->
+        <header>
+            <div>
+                <h1>CrowdWisdom Quant Pipeline Dashboard</h1>
+                <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 0.2rem;">Multi-Account Trade Log Analysis & Ingestion Controller</p>
+            </div>
+            <div class="header-controls">
+                <div id="pipeline-status" class="status-badge">
+                    <span id="status-icon">●</span> <span id="status-text">Checking Status</span>
+                </div>
+                <button id="btn-run-pipeline" class="btn" onclick="triggerPipeline()">Run Pipeline</button>
+            </div>
+        </header>
+
+        <!-- Log Console -->
+        <div class="log-header">Real-Time Process Output Logs</div>
+        <div id="log-console" class="log-section">
+            Initializing log console...
+        </div>
+
+        <!-- Metrics Grid -->
+        <div class="metrics-grid">
+            
+            <div class="metric-card">
+                <div class="metric-label">Annualized Sharpe Ratio</div>
+                <div class="metrics-values">
+                    <span class="metric-value model" id="m-sharpe">0.00</span>
+                    <span class="metric-value baseline" id="b-sharpe">0.00</span>
+                </div>
+                <div id="diff-sharpe" class="metric-diff">Model Selected vs Baseline</div>
+            </div>
+
+            <div class="metric-card">
+                <div class="metric-label">Annualized Sortino Ratio</div>
+                <div class="metrics-values">
+                    <span class="metric-value model" id="m-sortino">0.00</span>
+                    <span class="metric-value baseline" id="b-sortino">0.00</span>
+                </div>
+                <div id="diff-sortino" class="metric-diff">Model Selected vs Baseline</div>
+            </div>
+
+            <div class="metric-card">
+                <div class="metric-label">Compound Annual Growth (CAGR)</div>
+                <div class="metrics-values">
+                    <span class="metric-value model" id="m-cagr">0.0%</span>
+                    <span class="metric-value baseline" id="b-cagr">0.0%</span>
+                </div>
+                <div id="diff-cagr" class="metric-diff">Model Selected vs Baseline</div>
+            </div>
+
+            <div class="metric-card">
+                <div class="metric-label">Maximum Drawdown</div>
+                <div class="metrics-values">
+                    <span class="metric-value model" id="m-maxdd" style="color: var(--accent-red)">0.0%</span>
+                    <span class="metric-value baseline" id="b-maxdd" style="color: var(--accent-orange)">0.0%</span>
+                </div>
+                <div id="diff-maxdd" class="metric-diff">Model Selected vs Baseline</div>
+            </div>
+
+        </div>
+
+        <!-- Main Workspace Tabs -->
+        <div class="main-layout">
+            <div class="tab-section">
+                
+                <div class="tabs">
+                    <button class="tab-btn active" id="tab-equity" onclick="switchTab('equity')">OOS Equity Curve</button>
+                    <button class="tab-btn" id="tab-heatmaps" onclick="switchTab('heatmaps')">Strategy heatmaps</button>
+                    <button class="tab-btn" id="tab-folds" onclick="switchTab('folds')">Fold Accuracy Breakdown</button>
+                    <button class="tab-btn" id="tab-report" onclick="switchTab('report')">Detailed Evaluation Report</button>
+                </div>
+
+                <!-- Tab 1: Equity Curve -->
+                <div id="content-equity" class="tab-content active">
+                    <div class="visual-container">
+                        <img id="img-equity" class="visual-image" src="" alt="OOS Equity Curve Chart">
+                        <p style="color: var(--text-secondary); text-align: center; max-width: 700px;">
+                            The chart compares the cumulative out-of-sample return of the model-selected strategy per timeslot (green) against a fixed single configuration baseline (orange).
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Tab 2: Heatmaps -->
+                <div id="content-heatmaps" class="tab-content">
+                    <div class="visual-container">
+                        <div class="selector-bar">
+                            <label for="select-symbol">Select Target Instrument:</label>
+                            <select id="select-symbol" onchange="loadHeatmapImage(this.value)">
+                                <option value="aggregate">Pooled Aggregate</option>
+                                <option value="NIFTY_50">NIFTY_50</option>
+                                <option value="RELIANCE">RELIANCE</option>
+                                <option value="TCS">TCS</option>
+                                <option value="INFY">INFY</option>
+                                <option value="HDFCBANK">HDFCBANK</option>
+                            </select>
+                        </div>
+                        <img id="img-heatmap" class="visual-image" src="" alt="Strategy Heatmap Matrix">
+                    </div>
+                </div>
+
+                <!-- Tab 3: Fold Accuracy Breakdown -->
+                <div id="content-folds" class="tab-content">
+                    <div style="overflow-x: auto;">
+                        <table id="table-folds">
+                            <thead>
+                                <tr>
+                                    <th>Fold ID</th>
+                                    <th>Regression RMSE (OOS expected P&L)</th>
+                                    <th>Classification AUC (Win Rate)</th>
+                                    <th>Fills Count</th>
+                                </tr>
+                            </thead>
+                            <tbody id="folds-body">
+                                <tr>
+                                    <td colspan="4" style="text-align: center; color: var(--text-secondary);">No fold metrics found. Run the pipeline.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Tab 4: Markdown Report View -->
+                <div id="content-report" class="tab-content">
+                    <div id="report-viewer" class="report-view">
+                        Loading evaluation report...
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Scripting for API queries and dynamic dashboard updates -->
+    <script>
+        const API_BASE = "";
+
+        // Tab selection switcher
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+            document.getElementById(`content-${tabName}`).classList.add('active');
+
+            if (tabName === 'equity') {
+                refreshEquityImage();
+            } else if (tabName === 'heatmaps') {
+                const currentSym = document.getElementById('select-symbol').value;
+                loadHeatmapImage(currentSym);
+            }
+        }
+
+        // Image loaders
+        function refreshEquityImage() {
+            const img = document.getElementById('img-equity');
+            img.src = `${API_BASE}/reports/figures/equity_curve_comparison.png?t=${Date.now()}`;
+        }
+
+        function loadHeatmapImage(symbol) {
+            const img = document.getElementById('img-heatmap');
+            img.src = `${API_BASE}/reports/figures/strategy_matrix_heatmap_${symbol}.png?t=${Date.now()}`;
+        }
+
+        // Trigger run pipeline
+        async function triggerPipeline() {
+            const btn = document.getElementById('btn-run-pipeline');
+            btn.disabled = true;
+            try {
+                const response = await fetch(`${API_BASE}/api/run`, { method: 'POST' });
+                const result = await response.json();
+                if (result.status === 'started') {
+                    pollStatus();
+                }
+            } catch (e) {
+                console.error("Failed to start pipeline: ", e);
+                btn.disabled = false;
+            }
+        }
+
+        // Status polling loop
+        async function pollStatus() {
+            const statusBadge = document.getElementById('pipeline-status');
+            const statusText = document.getElementById('status-text');
+            const logConsole = document.getElementById('log-console');
+            const runBtn = document.getElementById('btn-run-pipeline');
+
+            try {
+                const response = await fetch(`${API_BASE}/api/status`);
+                const data = await response.json();
+
+                // Clear badges
+                statusBadge.className = 'status-badge';
+                statusText.innerText = data.status;
+
+                if (data.status === 'running') {
+                    statusBadge.classList.add('running');
+                    runBtn.disabled = true;
+                    setTimeout(pollStatus, 2000); // poll every 2s
+                } else if (data.status === 'completed') {
+                    statusBadge.classList.add('completed');
+                    runBtn.disabled = false;
+                    loadAllData(); // refresh figures/metrics
+                } else if (data.status === 'failed') {
+                    statusBadge.classList.add('failed');
+                    runBtn.disabled = false;
+                } else {
+                    runBtn.disabled = false;
+                }
+
+                if (data.logs) {
+                    logConsole.innerText = data.logs;
+                    logConsole.scrollTop = logConsole.scrollHeight; // scroll bottom
+                }
+            } catch (e) {
+                console.error("Error polling status: ", e);
+            }
+        }
+
+        // Fetch quantitative metrics cards
+        async function loadMetrics() {
+            try {
+                const response = await fetch(`${API_BASE}/api/metrics`);
+                const data = await response.json();
+
+                if (data.error) return;
+
+                const model = data.model;
+                const baseline = data.baseline;
+
+                // Set Sharpe
+                document.getElementById('m-sharpe').innerText = model.sharpe.toFixed(2);
+                document.getElementById('b-sharpe').innerText = baseline.sharpe.toFixed(2);
+                const sDiff = model.sharpe - baseline.sharpe;
+                const sDiffEl = document.getElementById('diff-sharpe');
+                sDiffEl.innerText = `${sDiff >= 0 ? '▲' : '▼'} ${Math.abs(sDiff).toFixed(2)} vs baseline`;
+                sDiffEl.className = `metric-diff ${sDiff >= 0 ? 'positive' : 'negative'}`;
+
+                // Set Sortino
+                document.getElementById('m-sortino').innerText = model.sortino.toFixed(2);
+                document.getElementById('b-sortino').innerText = baseline.sortino.toFixed(2);
+                const sortDiff = model.sortino - baseline.sortino;
+                const sortDiffEl = document.getElementById('diff-sortino');
+                sortDiffEl.innerText = `${sortDiff >= 0 ? '▲' : '▼'} ${Math.abs(sortDiff).toFixed(2)} vs baseline`;
+                sortDiffEl.className = `metric-diff ${sortDiff >= 0 ? 'positive' : 'negative'}`;
+
+                // Set CAGR
+                document.getElementById('m-cagr').innerText = `${(model.cagr * 100).toFixed(1)}%`;
+                document.getElementById('b-cagr').innerText = `${(baseline.cagr * 100).toFixed(1)}%`;
+                const cagrDiff = model.cagr - baseline.cagr;
+                const cagrDiffEl = document.getElementById('diff-cagr');
+                cagrDiffEl.innerText = `${cagrDiff >= 0 ? '▲' : '▼'} ${Math.abs(cagrDiff * 100).toFixed(1)}% vs baseline`;
+                cagrDiffEl.className = `metric-diff ${cagrDiff >= 0 ? 'positive' : 'negative'}`;
+
+                // Set Drawdown (drawdown values are negative, so we check abs value)
+                document.getElementById('m-maxdd').innerText = `${(model.max_dd * 100).toFixed(1)}%`;
+                document.getElementById('b-maxdd').innerText = `${(baseline.max_dd * 100).toFixed(1)}%`;
+                // Model is better if maxdd is closer to 0 (i.e. model max_dd > baseline max_dd)
+                const ddDiff = model.max_dd - baseline.max_dd;
+                const ddDiffEl = document.getElementById('diff-maxdd');
+                ddDiffEl.innerText = `${ddDiff >= 0 ? '▲' : '▼'} ${Math.abs(ddDiff * 100).toFixed(1)}% improvement`;
+                ddDiffEl.className = `metric-diff ${ddDiff >= 0 ? 'positive' : 'negative'}`;
+
+            } catch (e) {
+                console.error("Error loading metrics: ", e);
+            }
+        }
+
+        // Fetch cross-validation table
+        async function loadFoldMetrics() {
+            try {
+                const response = await fetch(`${API_BASE}/api/fold-metrics`);
+                const data = await response.json();
+
+                const tbody = document.getElementById('folds-body');
+                if (!data || data.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-secondary);">No fold metrics found. Run the pipeline.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = '';
+                data.forEach(row => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>Fold ${row.fold_idx}</td>
+                        <td>${row.rmse.toFixed(4)}</td>
+                        <td>${row.auc.toFixed(4)}</td>
+                        <td>${row.test_trades}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (e) {
+                console.error("Error loading fold metrics: ", e);
+            }
+        }
+
+        // Fetch markdown report and map to HTML structure
+        async function loadReport() {
+            try {
+                const response = await fetch(`${API_BASE}/api/report`);
+                const data = await response.json();
+
+                const viewer = document.getElementById('report-viewer');
+                
+                // Simple regex parser to format basic markdown markers in dashboard view
+                let html = data.report
+                    .replace(/# (.*)/g, '<h2>$1</h2>')
+                    .replace(/## (.*)/g, '<h3>$1</h3>')
+                    .replace(/### (.*)/g, '<h4>$1</h4>')
+                    .replace(/\n\n/g, '<p></p>')
+                    .replace(/\n/g, '<br>')
+                    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                    .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                    .replace(/\|/g, ' '); // remove tables lines for basic formatting
+
+                viewer.innerHTML = html;
+            } catch (e) {
+                console.error("Error loading report: ", e);
+            }
+        }
+
+        function loadAllData() {
+            refreshEquityImage();
+            loadMetrics();
+            loadFoldMetrics();
+            loadReport();
+        }
+
+        // Initialization
+        window.onload = function() {
+            pollStatus();
+            loadAllData();
+        };
+    </script>
+</body>
+</html>

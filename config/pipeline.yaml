@@ -1,0 +1,32 @@
+# Pipeline configuration parameters
+
+random_seed: 42                    # simulation jitter + model seeds; ensures reproducibility
+
+symbols: [NIFTY_50, RELIANCE, TCS, INFY, HDFCBANK]
+accounts_per_symbol: 3
+fill_latency_jitter_ms: [0, 800]
+commission_bps: 3
+slippage_bps: 5
+
+dedup_window_ms: 500               # aggregation window, not deletion
+min_trades_per_cell: 10
+min_feature_lag_minutes: 1         # one 1-min bar before entry
+merge_asof_tolerance_days: 45
+max_macro_proximity_minutes: 4320  # 3 days; beyond → macro_data_stale=True
+
+capital_per_symbol: 100000         # equal notional (INR)
+nse_session:
+  open: "09:15"
+  close: "15:30"
+  tz: "Asia/Kolkata"
+
+walk_forward:
+  train_days: 30
+  test_days: 7
+  step_days: 7
+  embargo_hours: 2
+  min_folds: 10                    # leakage test asserts fold count >= this
+
+blackout_window_minutes: 15
+data_source: live                  # override to "sample" for CI / offline E2E
+db_url: "sqlite:///pipeline_db.sqlite"
